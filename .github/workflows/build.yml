@@ -1,5 +1,5 @@
 name: Build mpp
-on: workflow_dispatch
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,8 +14,8 @@ jobs:
           java-version: '21'
       - run: chmod +x gradlew && ./gradlew :patches:buildAndroid
         env:
-          GITHUB_ACTOR: ${{ github.repository_owner }}
-          GITHUB_TOKEN: ${{ secrets.MORPHE_PACKAGES_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.MORPHE_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v4
         with:
           name: mpp
