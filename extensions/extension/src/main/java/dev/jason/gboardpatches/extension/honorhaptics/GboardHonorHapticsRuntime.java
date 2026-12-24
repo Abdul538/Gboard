@@ -783,11 +783,15 @@ public final class GboardHonorHapticsRuntime {
             return true; // Held delete ticks come from selection(), in every style.
         }
         if (snapshot.style == GboardHonorHapticsPolicy.STYLE_HONOR
+                && honorNamedAvailable(context)
                 && named(context, GboardHonorHapticsPolicy.namedEffect(kind))) {
             return true;
         }
+        // Non-Honor phones: every key press plays exactly the delete key's effect.
+        boolean press = kind != Kind.RELEASE && kind != Kind.HANDLE && kind != Kind.LONG;
         int[] effect = GboardHonorHapticsPolicy.waveform(
-                kind, snapshot.style, snapshot.strength, scale);
+                press && !initWaveform(context) ? Kind.DELETE : kind,
+                snapshot.style, snapshot.strength, scale);
         if (play(context, effect[0], effect[1], effect[2])) {
             return true;
         }
@@ -813,7 +817,7 @@ public final class GboardHonorHapticsRuntime {
     private static synchronized boolean play(Context context, int duration, int intensity,
             int sharpness) {
         if (!initWaveform(context)) {
-            return false;
+            return playStandard(context, duration, intensity, sharpness);
         }
         try {
             Object builder = channelBuilderCtor.newInstance();
@@ -825,6 +829,45 @@ public final class GboardHonorHapticsRuntime {
                     && (Integer) playWave.invoke(player, 0) >= 0;
         } catch (Throwable failure) {
             logFailure("Honor waveform play", failure);
+            return false;
+        }
+    }
+
+    /** Phones without an Honor engine: the same effect table, scaled by the slider. */
+    private static boolean playStandard(Context context, int duration, int intensity,
+            int sharpness) {
+        if (context == null) {
+            return false;
+        }
+        try {
+            Vibrator vibrator = (Vibrator) context.getApplicationContext()
+                    .getSystemService(Context.VIBRATOR_SERVICE);
+            if (vibrator == null || !vibrator.hasVibrator()) {
+                return false;
+            }
+            int strength = Math.max(1, Math.min(100, Math.abs(intensity)));
+            if (Build.VERSION.SDK_INT >= 31 && vibrator.areAllPrimitivesSupported(
+                    VibrationEffect.Composition.PRIMITIVE_CLICK,
+                    VibrationEffect.Composition.PRIMITIVE_TICK,
+                    VibrationEffect.Composition.PRIMITIVE_THUD)) {
+                int primitive = intensity < 0 || (duration <= 3 && strength < 60)
+                        ? VibrationEffect.Composition.PRIMITIVE_TICK
+                        : duration >= 6 && sharpness <= 75
+                        ? VibrationEffect.Composition.PRIMITIVE_THUD
+                        : VibrationEffect.Composition.PRIMITIVE_CLICK;
+                vibrator.vibrate(VibrationEffect.startComposition()
+                        .addPrimitive(primitive, strength / 100f).compose());
+            } else if (vibrator.hasAmplitudeControl()) {
+                vibrator.vibrate(VibrationEffect.createOneShot(
+                        duration * 3L, Math.max(1, strength * 255 / 100)));
+            } else {
+                // No amplitude control: pulse length is the only strength control.
+                vibrator.vibrate(VibrationEffect.createOneShot(
+                        Math.max(5, strength * 30 / 100), VibrationEffect.DEFAULT_AMPLITUDE));
+            }
+            return true;
+        } catch (Throwable failure) {
+            logFailure("Standard haptic play", failure);
             return false;
         }
     }
