@@ -113,7 +113,8 @@ private fun MutableClass.noteTargets(): List<MutableMethod> {
             method.returnType == "V" &&
             method.instructions().any { instruction ->
                 instruction.isMethodReference(noteReference) ||
-                    instruction.referencesName(PERFORM_BASIC_TAP_EFFECT)
+                    instruction.referencesName(PERFORM_BASIC_TAP_EFFECT) ||
+                    instruction.referencesString(BASIC_TAP_TRACE_SECTION)
             }
     }
 }
@@ -273,6 +274,10 @@ private fun MutableMethod.instructions(): List<Instruction> =
 private fun Instruction.referencesName(name: String): Boolean =
     ((this as? ReferenceInstruction)?.reference as? MethodReference)?.name == name
 
+// Newer Gboard inlines performBasicTapEffect; only its trace section name remains.
+private fun Instruction.referencesString(value: String): Boolean =
+    ((this as? ReferenceInstruction)?.reference as? StringReference)?.string == value
+
 private fun Instruction.referencesType(type: String): Boolean {
     val reference = (this as? ReferenceInstruction)?.reference ?: return false
     return reference.toString().contains(type)
@@ -281,6 +286,7 @@ private fun Instruction.referencesType(type: String): Boolean {
 private const val PRESS_EFFECT_PLAYER_FINGERPRINT =
     "com/google/android/libraries/inputmethod/keypresseffect/module/PressEffectPlayerImpl"
 private const val PERFORM_BASIC_TAP_EFFECT = "performBasicTapEffect"
+private const val BASIC_TAP_TRACE_SECTION = "PressEffectPlayerImpl.performBasicTapEffect"
 private const val VIEW_TYPE = "Landroid/view/View;"
 private const val VIEW_PERFORM_HAPTIC_FEEDBACK = "$VIEW_TYPE->performHapticFeedback(I)Z"
 private const val VIBRATION_EFFECT_TYPE = "Landroid/os/VibrationEffect;"
