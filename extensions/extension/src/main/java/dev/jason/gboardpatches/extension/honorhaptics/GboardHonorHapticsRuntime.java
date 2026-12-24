@@ -477,6 +477,9 @@ public final class GboardHonorHapticsRuntime {
         if (GboardHonorHapticsPolicy.isKeyPressEffect(type)) {
             return false; // Gboard's own click keeps the phone's default key feel.
         }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return false; // createPredefined needs API 29.
+        }
         try {
             if (systemVibrator == null) {
                 systemVibrator = (Vibrator) context.getApplicationContext()
@@ -542,7 +545,7 @@ public final class GboardHonorHapticsRuntime {
                                 VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,
                                 VibrationEffect.Composition.PRIMITIVE_QUICK_FALL);
             }
-            VibrationEffect effect = primitivesSupported
+            VibrationEffect effect = Build.VERSION.SDK_INT >= 31 && primitivesSupported
                     ? VibrationEffect.startComposition()
                             .addPrimitive(primitive, scale).compose()
                     : VibrationEffect.createPredefined(fallback);
